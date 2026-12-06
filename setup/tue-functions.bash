@@ -138,9 +138,13 @@ function _tue-git-clean-local
     if [[ "$stale_branches" == *$(git rev-parse --abbrev-ref HEAD)* ]]
     then
         # shellcheck disable=SC2119
-        __tue-git-checkout-default-branch
+        if ! __tue-git-checkout-default-branch
+        then
+            echo -e "\e[31m[tue-git-clean-local] Error switching to the default branch of repository '${repo}'. Cancelling branch cleanup.\e[0m"
+            return 1
+        fi
 
-        git pull --ff-only --prune > /dev/null 2>&1
+        git pull --ff-only --autostash --prune > /dev/null 2>&1
         error_code=$?
 
         if [ ! $error_code -eq 0 ]
@@ -1676,12 +1680,13 @@ For example:
     remote=$1
     branch=$2
     exists=$(git -C "${repo_path}" show-ref refs/heads/"${branch}" 2>/dev/null)
-    if [ -n "$exists" ]
+    # --merge brings local changes along to the other branch, instead of refusing to switch
+    if [[ -n ${exists} ]]
     then
-        git -C "${repo_path}" checkout "${branch}" --
+        git -C "${repo_path}" switch --merge "${branch}" || return 1
         git -C "${repo_path}" branch -u "${remote}"/"${branch}" "${branch}"
     else
-        git -C "${repo_path}" checkout --track -b "${branch}" "${remote}"/"${branch}" --
+        git -C "${repo_path}" switch --merge --track -c "${branch}" "${remote}"/"${branch}"
     fi
 }
 
