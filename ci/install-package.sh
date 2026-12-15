@@ -287,10 +287,20 @@ echo -e "\e[35;1mROS_DISTRO = ${ROS_DISTRO}\e[0m"
 
 TUE_ENV_WS_DIR=$(docker exec tue-env bash -c 'source ~/.bashrc; echo "${TUE_ENV_WS_DIR}"' | tr -d '\r')
 
-# First install only the git repo of the package so that appropriate branch can be checked out later
-echo -e "\e[35;1mtue-get install ros-${PACKAGE} --no-ros-deps ${ADDITIONAL_ARGS_TUE_GET_FIRST_RUN[*]} ${ADDITIONAL_ARGS_TUE_GET[*]}\e[0m"
+# The branch to try, in both tue-get runs. Expanded inside the container, from its environment. On a pull request this
+# is the branch it targets, never its source branch: a pull request that needs another one to be merged first, should
+# fail. tue-get tries the last --try-branch first, so the branch goes after ADDITIONAL_ARGS_TUE_GET, to be tried before
+# DEFAULT_BRANCH.
+branch_string=${BRANCH:+" --try-branch=${BRANCH}"}
+# shellcheck disable=SC2016
+container_branch_args='${BRANCH:+--try-branch="${BRANCH}"}'
+
+# First install only the git repo of the package so that appropriate branch can be checked out later. Try the branch
+# already here, so tue-env-targets is switched to it before the target of the package is looked up: the target might
+# only exist on that branch of tue-env-targets.
+echo -e "\e[35;1mtue-get install ros-${PACKAGE} --no-ros-deps ${ADDITIONAL_ARGS_TUE_GET_FIRST_RUN[*]} ${ADDITIONAL_ARGS_TUE_GET[*]}${branch_string}\e[0m"
 docker exec -t tue-env bash -c 'echo "debconf debconf/frontend select Noninteractive" | sudo debconf-set-selections'
-docker exec -t tue-env bash -c 'source ~/.bashrc; tue-get install ros-"${PACKAGE}" --no-ros-deps '"${ADDITIONAL_ARGS_TUE_GET_FIRST_RUN[*]} ${ADDITIONAL_ARGS_TUE_GET[*]}"
+docker exec -t tue-env bash -c 'source ~/.bashrc; tue-get install ros-"${PACKAGE}" --no-ros-deps '"${ADDITIONAL_ARGS_TUE_GET_FIRST_RUN[*]} ${ADDITIONAL_ARGS_TUE_GET[*]} ${container_branch_args}"
 
 if [[ $PULL_REQUEST != "false" ]]
 then
@@ -306,18 +316,16 @@ then
     docker exec -t tue-env bash -c 'source ~/.bashrc; git -C "${TUE_ENV_WS_DIR}"/src/"${PACKAGE}" fetch origin "${REF_NAME}"/"${PULL_REQUEST}"/merge:PULLREQUEST'
 
     # Install the package completely
-    branch_string=${BRANCH:+" --try-branch=${BRANCH}"}
-    echo -e "\e[35;1mtue-get install ros-${PACKAGE} --test-depend${branch_string} --try-branch=PULLREQUEST ${ADDITIONAL_ARGS_TUE_GET[*]}\e[0m"
-    docker exec -t tue-env bash -c 'source ~/.bashrc; tue-get install ros-"${PACKAGE}" --test-depend --try-branch="${BRANCH}" --try-branch=PULLREQUEST '"${ADDITIONAL_ARGS_TUE_GET[*]}"
+    echo -e "\e[35;1mtue-get install ros-${PACKAGE} --test-depend ${ADDITIONAL_ARGS_TUE_GET[*]}${branch_string} --try-branch=PULLREQUEST\e[0m"
+    docker exec -t tue-env bash -c 'source ~/.bashrc; tue-get install ros-"${PACKAGE}" --test-depend '"${ADDITIONAL_ARGS_TUE_GET[*]} ${container_branch_args}"' --try-branch=PULLREQUEST'
 
     # Checkout -f to be really sure
     echo -e "\e[35;1mgit -C ~${TUE_ENV_WS_DIR#"${DOCKER_HOME}"}/src/${PACKAGE} checkout -f PULLREQUEST --\e[0m"
     docker exec -t tue-env bash -c 'source ~/.bashrc; git -C "${TUE_ENV_WS_DIR}"/src/"${PACKAGE}" checkout -f PULLREQUEST --'
 else
     # Install the package
-    branch_string=${BRANCH:+" --try-branch=${BRANCH}"}
-    echo -e "\e[35;1mtue-get install ros-${PACKAGE} --test-depend${branch_string} ${ADDITIONAL_ARGS_TUE_GET[*]}\e[0m"
-    docker exec -t tue-env bash -c 'source ~/.bashrc; tue-get install ros-"${PACKAGE}" --test-depend --try-branch="${BRANCH}" '"${ADDITIONAL_ARGS_TUE_GET[*]}"
+    echo -e "\e[35;1mtue-get install ros-${PACKAGE} --test-depend ${ADDITIONAL_ARGS_TUE_GET[*]}${branch_string}\e[0m"
+    docker exec -t tue-env bash -c 'source ~/.bashrc; tue-get install ros-"${PACKAGE}" --test-depend '"${ADDITIONAL_ARGS_TUE_GET[*]} ${container_branch_args}"
 
     # Set the package to the right commit
     echo -e "\e[35;1mReset package to this commit\e[0m"
