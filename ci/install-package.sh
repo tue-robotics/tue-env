@@ -163,7 +163,12 @@ ADDITIONAL_ARGS_TUE_GET=()
 if [[ -n "${DEFAULT_BRANCH}" ]]
 then
     ADDITIONAL_ARGS_LOCAL_INSTALL+=("--default-branch=${DEFAULT_BRANCH}")
-    ADDITIONAL_ARGS_TUE_GET+=("--try-branch=${DEFAULT_BRANCH}")
+    # Only as fallback for a push. A pull request that needs other repos on DEFAULT_BRANCH, should fail until those are
+    # merged to their default branch.
+    if [[ "${PULL_REQUEST}" == "false" ]]
+    then
+        ADDITIONAL_ARGS_TUE_GET+=("--try-branch=${DEFAULT_BRANCH}")
+    fi
 fi
 
 if [[ ${DEBUG} == "true" ]]

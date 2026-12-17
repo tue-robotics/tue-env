@@ -39,11 +39,11 @@ setup() {
     [[ "${TUE_TEST_TUE_GET_CALLS[1]}" == "install ros-pkg --test-depend --try-branch=ros2 --try-branch=feature" ]]
 }
 
-@test "pull request: the merged pull request and the branch are tried before the default branch input" {
+@test "pull request: the default branch input is not tried" {
     tue_install_package_run --branch=release --default-branch=ros2 --pullrequest=42
     [[ "${status}" -eq 0 ]]
-    [[ "${TUE_TEST_TUE_GET_CALLS[0]}" == "install ros-pkg --no-ros-deps --try-branch=ros2 --try-branch=release" ]]
-    local expected="install ros-pkg --test-depend --try-branch=ros2 --try-branch=release --try-branch=PULLREQUEST"
+    [[ "${TUE_TEST_TUE_GET_CALLS[0]}" == "install ros-pkg --no-ros-deps --try-branch=release" ]]
+    local expected="install ros-pkg --test-depend --try-branch=release --try-branch=PULLREQUEST"
     [[ "${TUE_TEST_TUE_GET_CALLS[1]}" == "${expected}" ]]
 }
 
