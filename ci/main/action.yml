@@ -6,7 +6,7 @@ inputs:
     description: 'Host of an Ubuntu archive mirror used in the container, empty to use the sources of the image'
     required: false
   default-branch:
-    description: 'Default branch of the repository'
+    description: 'Fallback branch for dependencies and targets in push runs, not used in pull request runs'
     required: false
   image:
     default: 'ghcr.io/tue-robotics/tue-env-ros-noetic'
